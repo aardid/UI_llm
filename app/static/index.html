@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fire Risk Intelligence — Wildfire Intelligence</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header-brand">
+            <div class="logo">WI</div>
+            <div>
+                <h1>Fire Risk Intelligence</h1>
+                <span class="tagline">Wildfire Climate Projections for Resilient Communities</span>
+            </div>
+        </div>
+        <div class="header-badge">
+            <span>Prototype</span>
+            <span class="sep">|</span>
+            <span>Wildfire Intelligence Ltd</span>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Controls sidebar -->
+        <aside class="controls">
+            <h3>Scenario Controls</h3>
+
+            <label for="ssp-select">Climate Scenario</label>
+            <select id="ssp-select">
+                <option value="SSP1-2.6">SSP1-2.6 (Low emissions)</option>
+                <option value="SSP2-4.5" selected>SSP2-4.5 (Moderate)</option>
+                <option value="SSP3-7.0">SSP3-7.0 (High)</option>
+                <option value="SSP5-8.5">SSP5-8.5 (Very high)</option>
+            </select>
+
+            <label for="period-select">Time Period</label>
+            <select id="period-select">
+                <option value="Near-term">Near-term (2021–2040)</option>
+                <option value="Mid-century" selected>Mid-century (2041–2060)</option>
+                <option value="End-century">End-century (2080–2099)</option>
+            </select>
+
+            <label for="season-select">Season</label>
+            <select id="season-select">
+                <option value="Annual" selected>Annual</option>
+            </select>
+
+            <label for="driver-select">Display Layer</label>
+            <select id="driver-select">
+                <option value="Total" selected>Total Fire Risk Change</option>
+                <option value="Max temperature">Driver: Max Temperature</option>
+                <option value="Mean temperature">Driver: Mean Temperature</option>
+                <option value="Relative humidity">Driver: Relative Humidity</option>
+                <option value="Wind speed">Driver: Wind Speed</option>
+                <option value="Precipitation">Driver: Precipitation</option>
+                <option value="Dry days">Driver: Dry Days</option>
+            </select>
+
+            <button id="load-map-btn" class="btn-primary">Update Map</button>
+
+            <div class="separator"></div>
+
+            <h3>AI Risk Report</h3>
+
+            <label for="region-select">Region</label>
+            <select id="region-select">
+                <option value="Canterbury" selected>Canterbury</option>
+                <option value="Nelson Marlborough">Nelson Marlborough</option>
+                <option value="Auckland">Auckland</option>
+                <option value="Bay of Plenty">Bay of Plenty</option>
+                <option value="Hawkes Bay">Hawkes Bay</option>
+                <option value="Northland">Northland</option>
+                <option value="Otago">Otago</option>
+                <option value="Southland">Southland</option>
+                <option value="Taranaki">Taranaki</option>
+                <option value="Waikato">Waikato</option>
+                <option value="Wellington">Wellington</option>
+                <option value="West Coast">West Coast</option>
+            </select>
+
+            <button id="generate-report-btn" class="btn-accent">Generate Report</button>
+
+            <div class="stats-cards" id="stats-cards" style="display:none;">
+                <div class="stat-card">
+                    <span class="stat-value" id="stat-mean">—</span>
+                    <span class="stat-label">Mean Change (pp)</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="stat-max">—</span>
+                    <span class="stat-label">Max Change (pp)</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="stat-high">—</span>
+                    <span class="stat-label">High Risk Cells</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="stat-cells">—</span>
+                    <span class="stat-label">Total Cells</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Map and report -->
+        <section class="main-content">
+            <div class="map-container" id="map"></div>
+            <div class="report-panel" id="report-panel">
+                <div class="report-placeholder" id="report-placeholder">
+                    <p>Select a region and click <strong>Generate Report</strong> to produce an AI-written fire risk assessment using a local LLM.</p>
+                    <p class="report-note">The report runs entirely on-premise — no data leaves your network.</p>
+                </div>
+                <div class="report-content" id="report-content" style="display:none;">
+                    <div class="report-header">
+                        <h3 id="report-title">Fire Risk Assessment</h3>
+                        <span class="report-meta" id="report-meta"></span>
+                    </div>
+                    <div class="report-body" id="report-body"></div>
+                </div>
+                <div class="report-loading" id="report-loading" style="display:none;">
+                    <div class="spinner"></div>
+                    <span>Generating report with local LLM...</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <span>Data: NIWA CMIP6 5km projections | Model: Scion Phase 2 ALE Fire Projections | LLM: Local (Ollama)</span>
+        <span>Wildfire Intelligence Ltd — www.wildfireintelligence.co.nz</span>
+    </footer>
+
+    <!-- Legend overlay -->
+    <div class="legend" id="legend">
+        <h4>Fire Probability Change (pp)</h4>
+        <div class="legend-gradient"></div>
+        <div class="legend-labels">
+            <span>-2</span>
+            <span>0</span>
+            <span>+2</span>
+            <span>+4</span>
+            <span>+6+</span>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

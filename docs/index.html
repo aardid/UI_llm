@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fire Risk Intelligence — Wildfire Intelligence</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+    --dark: #1a1a2e;
+    --accent: #e94560;
+    --accent-light: #ff6b6b;
+    --bg: #f0f2f5;
+    --card: #ffffff;
+    --text: #2d3436;
+    --text-light: #636e72;
+    --border: #dfe6e9;
+}
+
+body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.header {
+    background: var(--dark);
+    color: white;
+    padding: 10px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.header-brand { display: flex; align-items: center; gap: 12px; }
+.header-brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.5px; }
+.tagline { font-size: 11px; color: #b2bec3; }
+
+.logo {
+    width: 34px; height: 34px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 13px;
+}
+
+.header-badge { font-size: 11px; color: #b2bec3; }
+.header-badge .sep { margin: 0 8px; opacity: 0.4; }
+
+.container { display: flex; flex: 1; overflow: hidden; }
+
+.controls {
+    width: 270px;
+    background: var(--card);
+    border-right: 1px solid var(--border);
+    padding: 14px;
+    overflow-y: auto;
+    flex-shrink: 0;
+}
+
+.controls h3 {
+    font-size: 12px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--dark); margin-bottom: 10px;
+}
+
+.controls label {
+    display: block; font-size: 10px; font-weight: 600;
+    color: var(--text-light); margin-top: 8px; margin-bottom: 3px;
+}
+
+.controls select {
+    width: 100%; padding: 7px 8px;
+    border: 1px solid var(--border); border-radius: 6px;
+    font-size: 11px; background: white; color: var(--text);
+}
+
+.btn-primary {
+    width: 100%; margin-top: 12px; padding: 9px;
+    background: var(--dark); color: white; border: none;
+    border-radius: 6px; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: background 0.2s;
+}
+.btn-primary:hover { background: #2d2d5e; }
+.btn-primary:disabled { background: #aaa; cursor: wait; }
+
+.btn-accent {
+    width: 100%; margin-top: 10px; padding: 9px;
+    background: var(--accent); color: white; border: none;
+    border-radius: 6px; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: background 0.2s;
+}
+.btn-accent:hover { background: var(--accent-light); }
+
+.separator { margin: 16px 0; border-top: 1px solid var(--border); }
+
+.stats-cards {
+    margin-top: 12px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+}
+
+.stat-card {
+    background: var(--bg); border-radius: 6px; padding: 8px; text-align: center;
+}
+.stat-value { display: block; font-size: 16px; font-weight: 700; color: var(--dark); }
+.stat-label { display: block; font-size: 8px; color: var(--text-light); margin-top: 2px; }
+
+.main-content { flex: 1; display: flex; flex-direction: row; overflow: hidden; }
+
+.map-container { flex: 1; min-height: 0; position: relative; }
+
+.report-panel {
+    width: 380px;
+    border-left: 1px solid var(--border);
+    background: var(--card);
+    overflow-y: auto;
+    padding: 16px 18px;
+    flex-shrink: 0;
+}
+
+.report-placeholder { text-align: center; padding: 40px 16px; color: var(--text-light); }
+.report-placeholder p { margin-bottom: 8px; font-size: 12px; }
+.report-note { font-size: 10px; opacity: 0.7; font-style: italic; }
+
+.report-header { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.report-header h3 { font-size: 14px; color: var(--dark); }
+.report-meta { font-size: 10px; color: var(--text-light); }
+
+.report-body { font-size: 12px; line-height: 1.7; color: var(--text); }
+.report-body p { margin-bottom: 10px; }
+.report-body strong { color: var(--dark); }
+
+.llm-banner {
+    background: #f8f4ff;
+    border: 1px solid #e0d4f5;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    font-size: 10px;
+    color: #5b4a8a;
+}
+.llm-banner strong { color: #3d2d6b; }
+
+.footer {
+    background: var(--dark); color: #b2bec3;
+    padding: 6px 24px; font-size: 9px;
+    display: flex; justify-content: space-between; flex-shrink: 0;
+}
+
+.legend {
+    position: absolute; bottom: 20px; right: 20px;
+    background: white; border-radius: 8px;
+    padding: 10px 14px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+    z-index: 1000;
+}
+.legend h4 { font-size: 9px; font-weight: 600; color: var(--text-light); margin-bottom: 4px; }
+.legend-gradient {
+    width: 180px; height: 10px; border-radius: 3px;
+    background: linear-gradient(to right, #2196F3, #4CAF50, #FFEB3B, #FF9800, #F44336, #9C27B0);
+}
+.legend-labels { display: flex; justify-content: space-between; font-size: 8px; color: var(--text-light); margin-top: 3px; }
+
+.loading-overlay {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(255,255,255,0.8);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 999; font-size: 13px; color: var(--text-light);
+}
+
+.driver-chart { margin-top: 12px; }
+.driver-bar-container { margin-bottom: 4px; }
+.driver-bar-label { font-size: 9px; color: var(--text-light); display: flex; justify-content: space-between; }
+.driver-bar-track { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 2px; }
+.driver-bar-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-brand">
+            <div class="logo">WI</div>
+            <div>
+                <h1>Fire Risk Intelligence</h1>
+                <span class="tagline">Wildfire Climate Projections for Resilient Communities</span>
+            </div>
+        </div>
+        <div class="header-badge">
+            <span>Prototype</span>
+            <span class="sep">|</span>
+            <span>Wildfire Intelligence Ltd</span>
+        </div>
+    </header>
+
+    <main class="container">
+        <aside class="controls">
+            <h3>Scenario Controls</h3>
+
+            <label>Climate Scenario</label>
+            <select id="ssp-select">
+                <option value="SSP1-2.6">SSP1-2.6 (Low emissions)</option>
+                <option value="SSP2-4.5" selected>SSP2-4.5 (Moderate)</option>
+                <option value="SSP3-7.0">SSP3-7.0 (High)</option>
+                <option value="SSP5-8.5">SSP5-8.5 (Very high)</option>
+            </select>
+
+            <label>Time Period</label>
+            <select id="period-select">
+                <option value="Near-term">Near-term (2021-2040)</option>
+                <option value="Mid-century" selected>Mid-century (2041-2060)</option>
+                <option value="End-century">End-century (2080-2099)</option>
+            </select>
+
+            <label>Display Layer</label>
+            <select id="driver-select">
+                <option value="Total" selected>Total Fire Risk Change</option>
+                <option value="Max temperature">Driver: Max Temperature</option>
+                <option value="Mean temperature">Driver: Mean Temperature</option>
+                <option value="Relative humidity">Driver: Relative Humidity</option>
+                <option value="Wind speed">Driver: Wind Speed</option>
+                <option value="Precipitation">Driver: Precipitation</option>
+                <option value="Dry days">Driver: Dry Days</option>
+            </select>
+
+            <button id="load-map-btn" class="btn-primary">Update Map</button>
+
+            <div class="separator"></div>
+
+            <h3>AI Risk Report</h3>
+
+            <label>Region</label>
+            <select id="region-select">
+                <option value="Canterbury" selected>Canterbury</option>
+                <option value="Nelson Marlborough">Nelson Marlborough</option>
+                <option value="Auckland">Auckland</option>
+                <option value="Bay of Plenty">Bay of Plenty</option>
+                <option value="Hawkes Bay">Hawkes Bay</option>
+                <option value="Northland">Northland</option>
+                <option value="Otago">Otago</option>
+                <option value="Southland">Southland</option>
+                <option value="Taranaki">Taranaki</option>
+                <option value="Waikato">Waikato</option>
+                <option value="Wellington">Wellington</option>
+                <option value="West Coast">West Coast</option>
+            </select>
+
+            <button id="generate-report-btn" class="btn-accent">Generate Report</button>
+
+            <div class="stats-cards" id="stats-cards" style="display:none;">
+                <div class="stat-card">
+                    <span class="stat-value" id="stat-mean">-</span>
+                    <span class="stat-label">Mean Change (pp)</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="stat-max">-</span>
+                    <span class="stat-label">Max Change (pp)</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="stat-high">-</span>
+                    <span class="stat-label">High Risk Cells</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="stat-cells">-</span>
+                    <span class="stat-label">Total Cells</span>
+                </div>
+            </div>
+
+            <div class="driver-chart" id="driver-chart" style="display:none;"></div>
+        </aside>
+
+        <section class="main-content">
+            <div class="map-container" id="map-container">
+                <div id="map" style="width:100%;height:100%;"></div>
+                <div class="legend">
+                    <h4>Fire Probability Change (pp)</h4>
+                    <div class="legend-gradient"></div>
+                    <div class="legend-labels">
+                        <span>-2</span><span>0</span><span>+2</span><span>+4</span><span>+6+</span>
+                    </div>
+                </div>
+            </div>
+            <div class="report-panel" id="report-panel">
+                <div class="report-placeholder" id="report-placeholder">
+                    <p>Select a region and click <strong>Generate Report</strong> to view an AI-generated fire risk assessment.</p>
+                    <p class="report-note">In production, reports are generated on-demand by an on-premise LLM. No data leaves your network.</p>
+                </div>
+                <div class="report-content" id="report-content" style="display:none;"></div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <span>Data: NIWA CMIP6 5km projections (CC-BY 4.0) | Model: Scion Phase 2 delta-ALE spatial transfer</span>
+        <span>Wildfire Intelligence Ltd &mdash; wildfireintelligence.co.nz</span>
+    </footer>
+
+<script>
+// ─── Data ───
+let allData = [];
+let map, gridLayer;
+
+// Pre-baked LLM reports
+const REPORTS = {
+    "Canterbury|SSP3-7.0|End-century": {
+        stats: { n_cells: 79, mean_change_pp: 2.224, max_change_pp: 2.614, high_risk_cells: 59 },
+        drivers: { "Max temperature": 1.020, "Mean temperature": 1.039, "Relative humidity": 0.124, "Wind speed": 0.023, "Dry days": 0.019, "Precipitation": -0.001 },
+        narrative: `<p><strong>Summary:</strong> Under a high-emissions scenario (SSP3-7.0) by end-century, Canterbury faces a substantial increase in fire-growth probability, with the regional mean rising by +2.22 percentage points and 59 of 79 grid cells (75%) crossing the high-risk threshold.</p>
+<p><strong>Risk Profile:</strong> The Canterbury region shows a uniformly elevated fire risk, with changes ranging from +1.43 to +2.61 percentage points across the region. This represents a near-doubling of baseline fire probability in many cells. The Port Hills, Banks Peninsula foothills, and the Canterbury Plains margin are particularly exposed given their mix of grassland fuels and peri-urban development.</p>
+<p><strong>Key Drivers:</strong> Temperature dominates the signal. Maximum temperature contributes +1.02 pp and mean temperature +1.04 pp, together accounting for 93% of the total change. Relative humidity decline adds a further +0.12 pp. Wind speed and precipitation changes are negligible in Canterbury under this scenario, suggesting the risk is fundamentally driven by warming and drying rather than changes in weather dynamics.</p>
+<p><strong>Implications:</strong> District and regional plans should consider extending the fire season definition and updating natural hazard overlays to include wildfire. Fuel management programmes in the Port Hills and peri-urban interface zones should be prioritised. Building setback requirements near high-fuel zones may need review. Emergency services should plan for an extended high-readiness season with greater resource demand. Insurance risk profiles for rural-residential properties in the region will likely need recalibration.</p>`
+    },
+    "Canterbury|SSP2-4.5|Mid-century": {
+        stats: { n_cells: 79, mean_change_pp: 0.834, max_change_pp: 1.093, high_risk_cells: 0 },
+        drivers: { "Max temperature": 0.345, "Mean temperature": 0.344, "Relative humidity": 0.092, "Wind speed": 0.049, "Dry days": 0.002, "Precipitation": 0.001 },
+        narrative: `<p><strong>Summary:</strong> Under moderate emissions (SSP2-4.5) by mid-century, Canterbury shows a modest but consistent increase in fire-growth probability of +0.83 percentage points on average, with no cells yet crossing the high-risk threshold.</p>
+<p><strong>Risk Profile:</strong> All 79 cells show positive change (+0.36 to +1.09 pp), indicating a region-wide shift rather than isolated hotspots. While no cells exceed the +2 pp high-risk threshold, the uniform nature of the increase means cumulative exposure across the region is significant. This is an early-warning signal rather than an immediate crisis.</p>
+<p><strong>Key Drivers:</strong> Maximum and mean temperature contribute equally (+0.345 and +0.344 pp respectively), together accounting for 83% of the total change. Relative humidity adds +0.09 pp and wind speed +0.05 pp. The balanced driver contribution suggests broadly consistent warming across the region without localised amplification.</p>
+<p><strong>Implications:</strong> This timeframe (2041-2060) is within the planning horizon of current long-term plans and infrastructure investments. Council should begin integrating wildfire into multi-hazard risk frameworks now, even though the signal is moderate. Vegetation management plans for the rural-urban interface should be established proactively. This scenario represents an opportunity for early adaptation rather than reactive response.</p>`
+    },
+    "Nelson Marlborough|SSP3-7.0|End-century": {
+        stats: { n_cells: 30, mean_change_pp: 2.047, max_change_pp: 2.277, high_risk_cells: 20 },
+        drivers: { "Max temperature": 1.011, "Mean temperature": 1.047, "Relative humidity": 0.093, "Wind speed": -0.135, "Dry days": 0.024, "Precipitation": 0.006 },
+        narrative: `<p><strong>Summary:</strong> Nelson Marlborough faces a significant +2.05 percentage point increase in fire-growth probability under SSP3-7.0 by end-century, with 20 of 30 cells (67%) in the high-risk category. This region has recent fire history (2019 Pigeon Valley fire) that underscores the real-world implications.</p>
+<p><strong>Risk Profile:</strong> The region is compact but highly exposed, with changes between +1.53 and +2.28 pp. The relatively narrow range suggests uniform risk elevation rather than isolated hotspots. Given that Nelson Marlborough already experiences New Zealand's highest fire danger under current climate, these additional percentage points compound an already elevated baseline.</p>
+<p><strong>Key Drivers:</strong> Temperature is again dominant: mean temperature (+1.05 pp) and maximum temperature (+1.01 pp) together drive 100% of the net positive change. Notably, wind speed shows a negative contribution (-0.14 pp), partially offsetting temperature effects. This suggests that while individual fire weather days may become less wind-driven, the sheer thermal and moisture deficit creates persistent elevated risk.</p>
+<p><strong>Implications:</strong> Nelson and Marlborough councils should prioritise updates to their fire risk overlays. The Pigeon Valley and Waimea Plains interface zones require enhanced fuel management programmes. Water supply resilience for firefighting should be reviewed given concurrent drought projections. Community preparedness programmes in lifestyle-block areas should be expanded. The reduced wind contribution suggests fires may be more predictable in timing but harder to suppress due to drought-hardened fuels.</p>`
+    },
+    "Auckland|SSP3-7.0|End-century": {
+        stats: { n_cells: 2, mean_change_pp: 1.564, max_change_pp: 1.632, high_risk_cells: 0 },
+        drivers: { "Max temperature": 0.965, "Mean temperature": 1.003, "Relative humidity": 0.036, "Wind speed": -0.490, "Dry days": 0.034, "Precipitation": 0.016 },
+        narrative: `<p><strong>Summary:</strong> Auckland shows a moderate +1.56 percentage point increase in fire-growth probability under SSP3-7.0 by end-century. While only 2 grid cells cover the region in this analysis (reflecting Auckland's coastal geography), the signal is clear and consistent.</p>
+<p><strong>Risk Profile:</strong> Both cells show similar change (+1.50 to +1.63 pp), below the high-risk threshold but representing meaningful elevation of fire danger in a region with significant peri-urban vegetation (Waitakere Ranges, Hunua Ranges) and dense population proximity to fuel loads.</p>
+<p><strong>Key Drivers:</strong> Temperature dominates (+0.97 and +1.00 pp from max and mean temperature). However, Auckland shows the strongest negative wind contribution of any region (-0.49 pp), substantially offsetting thermal effects. This suggests Auckland's maritime climate moderates fire risk even under warming, but humidity remains relevant (+0.04 pp).</p>
+<p><strong>Implications:</strong> Auckland Council should note that while the headline number is moderate, the proximity of large populations to the Waitakere and Hunua ranges creates disproportionate consequence risk. The negative wind contribution provides some buffer but should not engender complacency. Interface zone management in West Auckland and the Bombay Hills corridor remains important. Emergency evacuation planning for range-adjacent suburbs should factor increased fire probability into scenario exercises.</p>`
+    },
+};
+
+// ─── Map Setup ───
+function initMap() {
+    map = L.map('map').setView([-41.5, 174.0], 6);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 16,
+    }).addTo(map);
+}
+
+function getColor(value) {
+    if (value <= -2) return '#2196F3';
+    if (value <= -1) return '#64B5F6';
+    if (value <= 0) return '#4CAF50';
+    if (value <= 1) return '#8BC34A';
+    if (value <= 2) return '#FFEB3B';
+    if (value <= 3) return '#FF9800';
+    if (value <= 4) return '#F44336';
+    if (value <= 5) return '#D32F2F';
+    return '#9C27B0';
+}
+
+function getOpacity(value) {
+    return Math.min(0.85, 0.3 + Math.abs(value) * 0.12);
+}
+
+// ─── Data Loading ───
+async function loadData() {
+    const res = await fetch('viewer_data.csv');
+    const text = await res.text();
+    const parsed = Papa.parse(text, { header: true, dynamicTyping: true, skipEmptyLines: true });
+    allData = parsed.data;
+    console.log(`Loaded ${allData.length} rows`);
+    updateMap();
+}
+
+// ─── Map Rendering ───
+function updateMap() {
+    const ssp = document.getElementById('ssp-select').value;
+    const period = document.getElementById('period-select').value;
+    const driver = document.getElementById('driver-select').value;
+
+    const btn = document.getElementById('load-map-btn');
+    btn.textContent = 'Loading...';
+    btn.disabled = true;
+
+    const filtered = allData.filter(r =>
+        r.ssp === ssp &&
+        r.period === period &&
+        r.season === 'Annual' &&
+        r.fire_size_threshold === '>=100 ha' &&
+        r.driver === driver &&
+        r.model === 'Ensemble'
+    );
+
+    if (gridLayer) map.removeLayer(gridLayer);
+
+    const cellSize = 0.25;
+    const rects = filtered.map(cell => {
+        const val = cell.probability_change_pp;
+        const bounds = [
+            [cell.lat - cellSize / 2, cell.lon - cellSize / 2],
+            [cell.lat + cellSize / 2, cell.lon + cellSize / 2],
+        ];
+        const rect = L.rectangle(bounds, {
+            color: 'none',
+            fillColor: getColor(val),
+            fillOpacity: getOpacity(val),
+            weight: 0,
+        });
+        rect.bindPopup(
+            `<strong>${cell.region}</strong><br>` +
+            `Change: <strong>${val >= 0 ? '+' : ''}${val.toFixed(3)} pp</strong><br>` +
+            `Lat: ${cell.lat.toFixed(2)}, Lon: ${cell.lon.toFixed(2)}`
+        );
+        return rect;
+    });
+
+    gridLayer = L.layerGroup(rects).addTo(map);
+    btn.textContent = 'Update Map';
+    btn.disabled = false;
+}
+
+// ─── Report Generation ───
+function generateReport() {
+    const region = document.getElementById('region-select').value;
+    const ssp = document.getElementById('ssp-select').value;
+    const period = document.getElementById('period-select').value;
+
+    const key = `${region}|${ssp}|${period}`;
+    const report = REPORTS[key];
+
+    const placeholder = document.getElementById('report-placeholder');
+    const content = document.getElementById('report-content');
+
+    if (report) {
+        // Show stats
+        document.getElementById('stat-mean').textContent = (report.stats.mean_change_pp >= 0 ? '+' : '') + report.stats.mean_change_pp.toFixed(2);
+        document.getElementById('stat-max').textContent = (report.stats.max_change_pp >= 0 ? '+' : '') + report.stats.max_change_pp.toFixed(2);
+        document.getElementById('stat-high').textContent = report.stats.high_risk_cells;
+        document.getElementById('stat-cells').textContent = report.stats.n_cells;
+        document.getElementById('stats-cards').style.display = 'grid';
+
+        // Show driver chart
+        renderDriverChart(report.drivers);
+
+        // Show report
+        content.innerHTML = `
+            <div class="llm-banner">
+                <strong>AI-Generated Report</strong> &mdash; In production, this is generated on-demand by an on-premise LLM (no data leaves your network). Live demo available on request.
+            </div>
+            <div class="report-header">
+                <h3>Fire Risk Assessment: ${region}</h3>
+                <span class="report-meta">${ssp} | ${period} | Annual | Generated by local LLM</span>
+            </div>
+            <div class="report-body">${report.narrative}</div>
+        `;
+        placeholder.style.display = 'none';
+        content.style.display = 'block';
+    } else {
+        // Compute live stats from data
+        const filtered = allData.filter(r =>
+            r.region === region && r.ssp === ssp && r.period === period &&
+            r.season === 'Annual' && r.fire_size_threshold === '>=100 ha' &&
+            r.model === 'Ensemble' && r.driver === 'Total'
+        );
+
+        if (filtered.length === 0) {
+            content.innerHTML = `<div class="llm-banner">No data available for this combination.</div>`;
+            placeholder.style.display = 'none';
+            content.style.display = 'block';
+            return;
+        }
+
+        const vals = filtered.map(r => r.probability_change_pp);
+        const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+        const max = Math.max(...vals);
+        const highRisk = vals.filter(v => v > 2.0).length;
+
+        document.getElementById('stat-mean').textContent = (mean >= 0 ? '+' : '') + mean.toFixed(2);
+        document.getElementById('stat-max').textContent = (max >= 0 ? '+' : '') + max.toFixed(2);
+        document.getElementById('stat-high').textContent = highRisk;
+        document.getElementById('stat-cells').textContent = filtered.length;
+        document.getElementById('stats-cards').style.display = 'grid';
+
+        // Compute drivers
+        const driverData = {};
+        const driverRows = allData.filter(r =>
+            r.region === region && r.ssp === ssp && r.period === period &&
+            r.season === 'Annual' && r.fire_size_threshold === '>=100 ha' &&
+            r.model === 'Ensemble' && r.driver !== 'Total'
+        );
+        for (const row of driverRows) {
+            if (!driverData[row.driver]) driverData[row.driver] = [];
+            driverData[row.driver].push(row.probability_change_pp);
+        }
+        const drivers = {};
+        for (const [k, v] of Object.entries(driverData)) {
+            drivers[k] = v.reduce((a, b) => a + b, 0) / v.length;
+        }
+        renderDriverChart(drivers);
+
+        content.innerHTML = `
+            <div class="llm-banner">
+                <strong>AI Report Preview</strong> &mdash; Pre-generated reports available for Canterbury, Nelson Marlborough, and Auckland under select scenarios. For other combinations, statistics are shown. <em>Live LLM demo available on request.</em>
+            </div>
+            <div class="report-header">
+                <h3>Fire Risk Statistics: ${region}</h3>
+                <span class="report-meta">${ssp} | ${period} | Annual</span>
+            </div>
+            <div class="report-body">
+                <p>Under ${ssp} by ${period.toLowerCase()}, ${region} shows a mean fire-growth probability increase of <strong>${mean >= 0 ? '+' : ''}${mean.toFixed(2)} percentage points</strong> across ${filtered.length} grid cells. The maximum change observed is ${max >= 0 ? '+' : ''}${max.toFixed(2)} pp, with ${highRisk} cell${highRisk !== 1 ? 's' : ''} exceeding the +2 pp high-risk threshold.</p>
+                <p><em>A full AI-generated narrative report is available in the live demo version, powered by an on-premise LLM running entirely on local infrastructure.</em></p>
+            </div>
+        `;
+        placeholder.style.display = 'none';
+        content.style.display = 'block';
+    }
+}
+
+function renderDriverChart(drivers) {
+    const container = document.getElementById('driver-chart');
+    const maxVal = Math.max(...Object.values(drivers).map(Math.abs), 0.01);
+
+    let html = '<h3 style="font-size:11px;color:var(--dark);margin-bottom:8px;">Driver Decomposition</h3>';
+    const sorted = Object.entries(drivers).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+    for (const [name, val] of sorted) {
+        const pct = Math.min(100, (Math.abs(val) / maxVal) * 100);
+        const color = val >= 0 ? '#e94560' : '#2196F3';
+        html += `
+            <div class="driver-bar-container">
+                <div class="driver-bar-label"><span>${name}</span><span>${val >= 0 ? '+' : ''}${val.toFixed(3)}</span></div>
+                <div class="driver-bar-track"><div class="driver-bar-fill" style="width:${pct}%;background:${color};"></div></div>
+            </div>
+        `;
+    }
+    container.innerHTML = html;
+    container.style.display = 'block';
+}
+
+// ─── Events ───
+document.getElementById('load-map-btn').addEventListener('click', updateMap);
+document.getElementById('generate-report-btn').addEventListener('click', generateReport);
+
+// ─── Init ───
+initMap();
+loadData();
+</script>
+</body>
+</html>
